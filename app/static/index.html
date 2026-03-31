@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDFCrusher — Intelligent PDF Conversion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ───────────────────── Reset & Tokens ───────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --navy:       #0d0033;
+  --navy-light: #1a0a4e;
+  --accent:     #6e56cf;
+  --accent-glow:#8b74e0;
+  --surface:    #f8f7fc;
+  --surface-2:  #efedf6;
+  --text:       #1c1235;
+  --text-muted: #6b6387;
+  --white:      #ffffff;
+  --radius:     16px;
+  --radius-sm:  10px;
+  --transition: .25s cubic-bezier(.4,0,.2,1);
+  --font:       'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+html { font-size: 16px; }
+body {
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--surface);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ───────────────────── Background Gradient ───────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(110,86,207,.08), transparent),
+    radial-gradient(ellipse 60% 50% at 80% 80%, rgba(110,86,207,.06), transparent);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ───────────────────── Layout ────────────────────────────── */
+.shell { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 0 24px; }
+
+/* ───────────────────── Nav ───────────────────────────────── */
+nav {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 28px 0 20px;
+}
+.logo-mark {
+  display: flex; align-items: center; gap: 14px;
+}
+.logo-mark img { height: 28px; }
+.logo-mark .divider {
+  width: 1px; height: 22px; background: var(--navy); opacity: .18;
+}
+.logo-mark .app-name {
+  font-size: .95rem; font-weight: 600; letter-spacing: .03em; color: var(--navy);
+}
+nav .pill-link {
+  font-size: .82rem; font-weight: 500; color: var(--navy);
+  border: 1.5px solid rgba(13,0,51,.15);
+  border-radius: 100px; padding: 8px 20px;
+  text-decoration: none;
+  transition: var(--transition);
+}
+nav .pill-link:hover { background: var(--navy); color: var(--white); }
+
+/* ───────────────────── Hero ──────────────────────────────── */
+.hero {
+  text-align: center; padding: 64px 0 48px;
+}
+.hero h1 {
+  font-size: clamp(2rem, 5vw, 3.1rem);
+  font-weight: 300; line-height: 1.18;
+  color: var(--navy);
+  letter-spacing: -.02em;
+  max-width: 700px; margin: 0 auto;
+}
+.hero h1 strong { font-weight: 600; }
+.hero p {
+  margin-top: 18px; font-size: 1.05rem; font-weight: 400;
+  color: var(--text-muted); max-width: 520px; margin-left: auto; margin-right: auto;
+  line-height: 1.6;
+}
+
+/* ───────────────────── Upload Card ──────────────────────── */
+.card {
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgba(13,0,51,.06), 0 12px 40px rgba(13,0,51,.06);
+  padding: 48px 40px;
+  margin-bottom: 32px;
+  transition: box-shadow var(--transition);
+}
+
+.dropzone {
+  border: 2px dashed rgba(110,86,207,.28);
+  border-radius: var(--radius-sm);
+  padding: 56px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: var(--transition);
+  position: relative;
+  overflow: hidden;
+}
+.dropzone::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(110,86,207,.03), rgba(110,86,207,.07));
+  opacity: 0; transition: opacity var(--transition);
+}
+.dropzone:hover, .dropzone.drag-over {
+  border-color: var(--accent);
+}
+.dropzone:hover::before, .dropzone.drag-over::before { opacity: 1; }
+
+.dropzone .icon {
+  width: 56px; height: 56px;
+  margin: 0 auto 18px;
+  background: var(--surface);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; z-index: 1;
+}
+.dropzone .icon svg { width: 26px; height: 26px; color: var(--accent); }
+.dropzone h3 {
+  font-size: 1.05rem; font-weight: 500; color: var(--navy); margin-bottom: 6px;
+  position: relative; z-index: 1;
+}
+.dropzone span {
+  font-size: .88rem; color: var(--text-muted);
+  position: relative; z-index: 1;
+}
+
+.dropzone input[type="file"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer;
+}
+
+/* ───────────────────── File Queue ────────────────────────── */
+.file-item {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--surface-2);
+  animation: slideUp .3s ease both;
+}
+.file-item:last-child { border-bottom: none; }
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.file-icon {
+  width: 42px; height: 42px; border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--accent), var(--navy-light));
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.file-icon svg { width: 20px; height: 20px; color: var(--white); }
+.file-meta { flex: 1; min-width: 0; }
+.file-meta .name { font-size: .92rem; font-weight: 500; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-meta .size { font-size: .78rem; color: var(--text-muted); margin-top: 2px; }
+
+.file-status { flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
+
+/* ── Progress Ring ── */
+.progress-ring { width: 28px; height: 28px; transform: rotate(-90deg); }
+.progress-ring__bg { stroke: var(--surface-2); }
+.progress-ring__fill { stroke: var(--accent); transition: stroke-dashoffset .4s ease; }
+
+/* ── Status badges ── */
+.badge {
+  font-size: .75rem; font-weight: 600; padding: 4px 12px;
+  border-radius: 100px; letter-spacing: .03em;
+}
+.badge.done { background: #e8fce8; color: #1a7a1a; }
+.badge.error { background: #fce8e8; color: #a01a1a; }
+
+/* ── Action buttons ── */
+.action-btn {
+  width: 34px; height: 34px; border-radius: 50%; border: none;
+  background: var(--surface); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: var(--transition);
+}
+.action-btn:hover { background: var(--surface-2); }
+.action-btn svg { width: 16px; height: 16px; color: var(--navy); }
+
+/* ───────────────────── Convert Button ───────────────────── */
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 10px;
+  background: var(--navy);
+  color: var(--white);
+  font-family: var(--font);
+  font-size: .92rem; font-weight: 500;
+  border: none; border-radius: 100px;
+  padding: 14px 36px;
+  cursor: pointer;
+  transition: var(--transition);
+  margin-top: 24px;
+}
+.btn-primary:hover { background: var(--navy-light); box-shadow: 0 4px 20px rgba(13,0,51,.22); }
+.btn-primary:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.btn-primary svg { width: 18px; height: 18px; }
+
+/* ───────────────────── Results ───────────────────────────── */
+.results-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 18px;
+}
+.results-header h2 { font-size: 1.1rem; font-weight: 600; color: var(--navy); }
+.results-header .download-all {
+  font-size: .82rem; font-weight: 500; color: var(--accent);
+  text-decoration: none; cursor: pointer; border: none; background: none;
+  font-family: var(--font);
+  transition: var(--transition);
+}
+.results-header .download-all:hover { color: var(--navy); }
+
+.md-preview {
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  padding: 24px;
+  max-height: 440px;
+  overflow-y: auto;
+  font-size: .85rem; line-height: 1.7;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+  border: 1px solid var(--surface-2);
+}
+
+/* ───────────────────── Footer ────────────────────────────── */
+footer {
+  text-align: center;
+  padding: 48px 0 32px;
+  font-size: .78rem;
+  color: var(--text-muted);
+}
+
+/* ───────────────────── Spinner ───────────────────────────── */
+.spinner {
+  width: 18px; height: 18px;
+  border: 2.5px solid rgba(255,255,255,.3);
+  border-top-color: var(--white);
+  border-radius: 50%;
+  animation: spin .65s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ───────────────────── Responsive ───────────────────────── */
+@media (max-width: 640px) {
+  .card { padding: 28px 20px; }
+  .dropzone { padding: 36px 16px; }
+  .hero { padding: 40px 0 28px; }
+}
+
+/* ───────────────────── Hidden ────────────────────────────── */
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ─── Nav ──────────────────────────────────────────── -->
+  <nav>
+    <div class="logo-mark">
+      <img src="https://www.wpp.com/assets/img/WPP-logo.svg" alt="WPP">
+      <div class="divider"></div>
+      <span class="app-name">PDFCrusher</span>
+    </div>
+    <a class="pill-link" href="https://www.wpp.com" target="_blank" rel="noopener">wpp.com</a>
+  </nav>
+
+  <!-- ─── Hero ─────────────────────────────────────────── -->
+  <section class="hero">
+    <h1>Transform PDFs into <strong>agent-ready</strong> intelligence</h1>
+    <p>Upload marketing media, wrap reports, or vendor documents and get clean, structured markdown optimised for AI analysis.</p>
+  </section>
+
+  <!-- ─── Upload Card ──────────────────────────────────── -->
+  <div class="card" id="uploadCard">
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept=".pdf" multiple>
+      <div class="icon">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/>
+        </svg>
+      </div>
+      <h3>Drop PDFs here or click to browse</h3>
+      <span>Supports marketing reports, wrap reports &amp; vendor documents</span>
+    </div>
+
+    <div id="fileList"></div>
+
+    <div style="text-align:center">
+      <button class="btn-primary hidden" id="convertBtn" disabled>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5 10.5 20.25 20.25 3.75"/>
+        </svg>
+        Convert to Markdown
+      </button>
+    </div>
+  </div>
+
+  <!-- ─── Results Card ─────────────────────────────────── -->
+  <div class="card hidden" id="resultsCard">
+    <div class="results-header">
+      <h2>Extraction Results</h2>
+      <button class="download-all" id="downloadAllBtn">Download all .md</button>
+    </div>
+    <div class="md-preview" id="mdPreview"></div>
+  </div>
+
+  <footer>Powered by OpenDataLoaderPDF &middot; Built for WPP</footer>
+</div>
+
+<script>
+/* ──────────────────── State ───────────────────────────── */
+const state = { files: [], results: [] };
+
+const $drop      = document.getElementById('dropzone');
+const $input     = document.getElementById('fileInput');
+const $list      = document.getElementById('fileList');
+const $btn       = document.getElementById('convertBtn');
+const $results   = document.getElementById('resultsCard');
+const $preview   = document.getElementById('mdPreview');
+const $dlAll     = document.getElementById('downloadAllBtn');
+
+/* ──────────────────── Helpers ─────────────────────────── */
+function fmtSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(1) + ' MB';
+}
+
+const CIRC = 2 * Math.PI * 10; // progress ring circumference (r=10)
+
+function fileIconSVG() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/>
+  </svg>`;
+}
+
+function downloadSVG() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+  </svg>`;
+}
+
+/* ──────────────────── Render File List ────────────────── */
+function renderFiles() {
+  $list.innerHTML = '';
+  state.files.forEach((f, i) => {
+    const row = document.createElement('div');
+    row.className = 'file-item';
+    row.dataset.index = i;
+
+    let statusHTML = '';
+    if (f.status === 'pending') {
+      statusHTML = `<span style="font-size:.78rem;color:var(--text-muted)">Ready</span>`;
+    } else if (f.status === 'uploading') {
+      statusHTML = `
+        <svg class="progress-ring" viewBox="0 0 24 24">
+          <circle class="progress-ring__bg" cx="12" cy="12" r="10" fill="none" stroke-width="3"/>
+          <circle class="progress-ring__fill" cx="12" cy="12" r="10" fill="none" stroke-width="3"
+                  stroke-dasharray="${CIRC}" stroke-dashoffset="${CIRC * (1 - (f.progress || 0))}" stroke-linecap="round"/>
+        </svg>`;
+    } else if (f.status === 'done') {
+      statusHTML = `<span class="badge done">Done</span>
+        <button class="action-btn" title="Download markdown" onclick="downloadResult(${i})">${downloadSVG()}</button>`;
+    } else if (f.status === 'error') {
+      statusHTML = `<span class="badge error">Error</span>`;
+    }
+
+    row.innerHTML = `
+      <div class="file-icon">${fileIconSVG()}</div>
+      <div class="file-meta">
+        <div class="name">${f.file.name}</div>
+        <div class="size">${fmtSize(f.file.size)}</div>
+      </div>
+      <div class="file-status">${statusHTML}</div>`;
+    $list.appendChild(row);
+  });
+
+  const hasPending = state.files.some(f => f.status === 'pending');
+  if (state.files.length > 0) {
+    $btn.classList.remove('hidden');
+    $btn.disabled = !hasPending;
+  }
+}
+
+/* ──────────────────── Drop / Browse ──────────────────── */
+function addFiles(fileListObj) {
+  for (const file of fileListObj) {
+    if (!file.name.toLowerCase().endsWith('.pdf')) continue;
+    if (state.files.some(f => f.file.name === file.name)) continue;
+    state.files.push({ file, status: 'pending', progress: 0 });
+  }
+  renderFiles();
+}
+
+$drop.addEventListener('dragover', e => { e.preventDefault(); $drop.classList.add('drag-over'); });
+$drop.addEventListener('dragleave', () => $drop.classList.remove('drag-over'));
+$drop.addEventListener('drop', e => { e.preventDefault(); $drop.classList.remove('drag-over'); addFiles(e.dataTransfer.files); });
+$input.addEventListener('change', () => { addFiles($input.files); $input.value = ''; });
+
+/* ──────────────────── Convert ────────────────────────── */
+$btn.addEventListener('click', async () => {
+  $btn.disabled = true;
+  $btn.innerHTML = `<div class="spinner"></div> Converting…`;
+  state.results = [];
+
+  for (let i = 0; i < state.files.length; i++) {
+    const entry = state.files[i];
+    if (entry.status !== 'pending') continue;
+
+    entry.status = 'uploading';
+    entry.progress = 0.2;
+    renderFiles();
+
+    const form = new FormData();
+    form.append('file', entry.file);
+
+    try {
+      entry.progress = 0.5;
+      renderFiles();
+
+      const res = await fetch('/api/convert', { method: 'POST', body: form });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Server error');
+      }
+
+      const data = await res.json();
+      entry.status = 'done';
+      entry.result = data;
+      state.results.push(data);
+    } catch (err) {
+      entry.status = 'error';
+      entry.errorMsg = err.message;
+    }
+    renderFiles();
+  }
+
+  $btn.innerHTML = `
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5 10.5 20.25 20.25 3.75"/>
+    </svg> Convert to Markdown`;
+  $btn.disabled = state.files.every(f => f.status !== 'pending');
+
+  if (state.results.length) showResults();
+});
+
+/* ──────────────────── Results ────────────────────────── */
+function showResults() {
+  $results.classList.remove('hidden');
+  $preview.textContent = state.results.map(r => r.markdown).join('\n\n---\n\n');
+  $results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function downloadResult(index) {
+  const entry = state.files[index];
+  if (!entry || !entry.result) return;
+  const blob = new Blob([entry.result.markdown], { type: 'text/markdown' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = entry.file.name.replace(/\.pdf$/i, '.md');
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+$dlAll.addEventListener('click', () => {
+  state.results.forEach(r => {
+    const blob = new Blob([r.markdown], { type: 'text/markdown' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = r.filename.replace(/\.pdf$/i, '.md');
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+});
+</script>
+</body>
+</html>
