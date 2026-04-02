@@ -1,0 +1,60 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'          # triggers on any tag like v1.0.0, v1.2.3, etc.
+
+permissions:
+  contents: write     # needed to create GitHub Releases
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Node dependencies
+        run: npm install
+
+      - name: Build Windows installer
+        run: npm run make
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create GitHub Release and upload installer
+        uses: softprops/action-gh-release@v2
+        with:
+          name: PDFCrusher ${{ github.ref_name }}
+          body: |
+            ## PDFCrusher ${{ github.ref_name }}
+
+            ### Install
+            1. Download `PDFCrusher-Setup.exe` below
+            2. Run the installer
+            3. Launch PDFCrusher from your Start Menu
+
+            ### Requirements
+            - Python 3.10+ — https://www.python.org/downloads/
+            - Java 11+ — https://adoptium.net
+            *(the app will tell you if either is missing on first launch)*
+          files: out/make/squirrel.windows/x64/*.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
