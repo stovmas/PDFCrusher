@@ -10,6 +10,26 @@
 /* ───────────────────── Reset & Tokens ───────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* ───────────────────── Custom Title Bar (Electron) ──────── */
+.titlebar {
+  display: none; /* hidden in browser mode */
+  height: 32px;
+  background: var(--white);
+  -webkit-app-region: drag;
+  position: fixed; top: 0; left: 0; right: 0;
+  z-index: 1000;
+}
+.titlebar .titlebar-text {
+  line-height: 32px;
+  text-align: center;
+  font-size: .75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: .04em;
+}
+body.electron .titlebar { display: block; }
+body.electron .shell { padding-top: 32px; }
+
 :root {
   --navy:       #0d0033;
   --navy-light: #1a0a4e;
@@ -267,6 +287,7 @@ footer {
 </head>
 <body>
 
+<div class="titlebar"><div class="titlebar-text">PDFCrusher</div></div>
 <div class="shell">
 
   <!-- ─── Nav ──────────────────────────────────────────── -->
@@ -487,6 +508,11 @@ $dlAll.addEventListener('click', () => {
     URL.revokeObjectURL(a.href);
   });
 });
+
+/* ──────────────────── Detect Electron ────────────────────── */
+if (window.pdfcrusher) {
+  document.body.classList.add('electron');
+}
 </script>
 </body>
 </html>

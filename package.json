@@ -1,0 +1,21 @@
+{
+  "name": "pdfcrusher",
+  "version": "1.0.0",
+  "description": "Intelligent PDF-to-Markdown converter for marketing media & wrap reports",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "make": "electron-forge make"
+  },
+  "dependencies": {
+    "electron-squirrel-startup": "^1.0.1"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^7.6.0",
+    "@electron-forge/maker-squirrel": "^7.6.0",
+    "@electron-forge/maker-zip": "^7.6.0",
+    "electron": "^33.2.0"
+  },
+  "author": "WPP",
+  "license": "MIT"
+}
